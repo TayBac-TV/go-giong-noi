@@ -1,1 +1,113 @@
-name: tam
+name: Dong goi va chay thu
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MODEL_REV: 49150f8afd7d27527420fd172ae84d965e1b55d4
+  PYTHONUTF8: "1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Tai bo nhan dang
+        shell: bash
+        run: |
+          mkdir -p models/vietasr/int8
+          for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+            curl -fsSL --retry 3 -o models/vietasr/int8/$f https://huggingface.co/coflar-ai/viet-asr/resolve/$MODEL_REV/int8/$f
+          done
+      - run: pyinstaller --noconfirm GoGiongNoi.spec
+      - name: Tao bo cai
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Cai that len may sach roi chay thu
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\GoGiongNoi-Windows-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($p.ExitCode) { throw "Cai dat loi $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\GoGiongNoi\GoGiongNoi.exe"
+          New-Item -ItemType Directory bao-cao | Out-Null
+          $t = Start-Process $exe -ArgumentList '--tu-kiem-tra',"$pwd\mau-thu.wav","$pwd\bao-cao\windows.json" -PassThru -Wait
+          Get-Content bao-cao\windows.json -Encoding utf8
+          if ($t.ExitCode) { throw "Tu kiem tra khong dat" }
+          $g = Start-Process $exe -PassThru
+          Start-Sleep 15
+          if ($g.HasExited) { throw "Cua so phan mem tu tat" }
+          "Cua so chay on dinh 15 giay" | Tee-Object bao-cao\windows-giao-dien.txt
+          Stop-Process -Id $g.Id
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/*.exe\nbao-cao/*" }
+
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { may: macos-15, ten: AppleSilicon }
+          - { may: macos-15-intel, ten: Intel }
+    runs-on: ${{ matrix.may }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Tai bo nhan dang
+        run: |
+          mkdir -p models/vietasr/int8
+          for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+            curl -fsSL --retry 3 -o models/vietasr/int8/$f https://huggingface.co/coflar-ai/viet-asr/resolve/$MODEL_REV/int8/$f
+          done
+      - run: pyinstaller --noconfirm GoGiongNoi.spec
+      - name: Tao file dmg
+        run: |
+          mkdir dmg
+          cp -R dist/GoGiongNoi.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Go Giong Noi" -srcfolder dmg -ov -format UDZO dist/GoGiongNoi-Mac-${{ matrix.ten }}.dmg
+      - name: Cai tu dmg roi chay thu
+        run: |
+          mkdir bao-cao
+          hdiutil attach dist/GoGiongNoi-Mac-${{ matrix.ten }}.dmg -mountpoint /Volumes/gogiong -nobrowse
+          cp -R /Volumes/gogiong/GoGiongNoi.app /Applications/
+          hdiutil detach /Volumes/gogiong
+          codesign --verify --deep /Applications/GoGiongNoi.app
+          /Applications/GoGiongNoi.app/Contents/MacOS/GoGiongNoi --tu-kiem-tra "$PWD/mau-thu.wav" "$PWD/bao-cao/mac-${{ matrix.ten }}.json" || { cat bao-cao/*.json; exit 1; }
+          cat bao-cao/*.json
+          sw_vers | tee bao-cao/mac-${{ matrix.ten }}-he-dieu-hanh.txt
+          open /Applications/GoGiongNoi.app
+          sleep 20
+          screencapture -x bao-cao/mac-${{ matrix.ten }}-man-hinh.png || true
+          pgrep -x GoGiongNoi
+          echo "Cua so chay on dinh 20 giay" | tee bao-cao/mac-${{ matrix.ten }}-giao-dien.txt
+          cp "$HOME/Library/Application Support/GoGiongNoi/nhat-ky.log" bao-cao/mac-${{ matrix.ten }}-nhat-ky.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mac-${{ matrix.ten }}", path: "dist/*.dmg\nbao-cao/*" }
+
+  phat-hanh:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tai-ve, merge-multiple: true }
+      - name: Dua len trang tai ve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find tai-ve -type f
+          files=$(find tai-ve -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.json' -o -name '*-man-hinh.png' \))
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "Go Giong Noi TBTV 1.0.0" --notes "Huong dan cai: xem trang chinh cua kho."
+          gh release upload v1.0.0 $files HUONG-DAN-CAI.pdf --clobber
