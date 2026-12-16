@@ -230,7 +230,9 @@ class UngDung:
     def xu_ly_viec(self):
         while not self.viec.empty():
             loai, gt = self.viec.get()
-            if loai == "tt":
+            if loai == "san_sang":
+                self.trang_thai.set(self.cau_san_sang())   # hỏi quyền Mac ở luồng chính
+            elif loai == "tt":
                 self.trang_thai.set(gt)
             elif loai == "bat":
                 self.bat_dau()
@@ -364,7 +366,7 @@ class UngDung:
     def nap(self):
         try:
             self.mo_hinh = nap_mo_hinh()
-            self.viec.put(("tt", self.cau_san_sang() if not MAC else "Sẵn sàng. Giữ phím đã chọn và nói."))
+            self.viec.put(("san_sang", None))
             log.info("Sẵn sàng, bản %s", PHIEN_BAN)
         except Exception:
             log.exception("Không nạp được bộ nhận dạng")
