@@ -2,7 +2,8 @@
 [Setup]
 AppId={{7B1C3E52-9A4D-4E0B-9C55-2F6A1D8E4B11}
 AppName=Gõ Giọng Nói TBTV
-AppVersion=1.0.1
+AppVersion=1.0.2
+SetupIconFile=bieu-tuong.ico
 AppPublisher=Tây Bắc TV
 DefaultDirName={localappdata}\Programs\GoGiongNoi
 DisableDirPage=yes

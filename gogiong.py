@@ -12,10 +12,13 @@ import threading
 import time
 from pathlib import Path
 
-PHIEN_BAN = "1.0.1"
+PHIEN_BAN = "1.0.2"
 TEN = "Gõ Giọng Nói TBTV"
 MAC = sys.platform == "darwin"
 GIU_TOI_THIEU = 0.35
+# màu lấy theo logo Tây Bắc TV
+XANH, XANH_DAM, XANH_NHAT = "#1c6b39", "#14532d", "#e7f4ea"
+CAM, NEN, CHU = "#f7a400", "#ffffff", "#1f2a22"
 TOI_DA_GIAY = 120
 
 if MAC:
@@ -34,9 +37,12 @@ logging.basicConfig(filename=DU_LIEU / "nhat-ky.log", level=logging.INFO,
 log = logging.getLogger("gogiong")
 
 
+def thu_muc_goc():
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+
+
 def thu_muc_mo_hinh():
-    goc = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    return goc / "models" / "vietasr" / "int8"
+    return thu_muc_goc() / "models" / "vietasr" / "int8"
 
 
 def nap_mo_hinh():
@@ -182,6 +188,40 @@ def dan(chu, ban_phim):
             pass
 
 
+def trang_tri(goc, tk, ttk):
+    """Biểu tượng cửa sổ, màu sắc và dải logo trên đầu."""
+    hinh = thu_muc_goc()
+    goc.configure(bg=NEN)
+    if MAC:
+        goc.anh_bieu_tuong = tk.PhotoImage(file=hinh / "bieu-tuong.png")
+        goc.iconphoto(True, goc.anh_bieu_tuong)
+    else:
+        goc.iconbitmap(str(hinh / "bieu-tuong.ico"))
+    kieu = ttk.Style(goc)
+    kieu.theme_use("clam")
+    kieu.configure(".", background=NEN, foreground=CHU)
+    kieu.configure("TButton", background=XANH_NHAT, foreground=XANH_DAM, bordercolor="#b9d8c1",
+                   lightcolor=XANH_NHAT, darkcolor=XANH_NHAT, padding=(12, 6), focuscolor=XANH_NHAT)
+    kieu.map("TButton", background=[("active", "#d3ebd9")])
+    kieu.configure("Chinh.TButton", background=XANH, foreground="white", bordercolor=XANH,
+                   lightcolor=XANH, darkcolor=XANH, focuscolor=XANH)
+    kieu.map("Chinh.TButton", background=[("active", XANH_DAM)])
+    kieu.configure("TCombobox", fieldbackground=NEN, bordercolor="#b9d8c1", arrowcolor=XANH_DAM,
+                   lightcolor=NEN, padding=3)
+    kieu.map("TCombobox", fieldbackground=[("readonly", NEN)], selectbackground=[("readonly", NEN)],
+             selectforeground=[("readonly", CHU)])
+
+    ti_le = goc.winfo_fpixels("1i") / (72 if MAC else 96)
+    co = 100 if ti_le < 1.25 else 150 if ti_le < 1.75 else 200
+    goc.anh_logo = tk.PhotoImage(file=hinh / f"logo-{co}.png")
+    dau = tk.Frame(goc, bg=XANH_DAM)
+    dau.grid(row=0, column=0, sticky="ew")
+    tk.Label(dau, image=goc.anh_logo, bg=XANH_DAM).pack(pady=(12, 4))
+    tk.Label(dau, text="GÕ GIỌNG NÓI", bg=XANH_DAM, fg="white",
+             font=("", 13, "bold")).pack(pady=(0, 10))
+    tk.Frame(goc, bg=CAM, height=4).grid(row=1, column=0, sticky="ew")
+
+
 class UngDung:
     def __init__(self, goc):
         import tkinter as tk
@@ -203,11 +243,22 @@ class UngDung:
 
         goc.title(TEN)
         goc.resizable(False, False)
-        khung = ttk.Frame(goc, padding=14)
-        khung.grid()
+        trang_tri(goc, tk, ttk)
+        khung = ttk.Frame(goc, padding=16)
+        khung.grid(row=2, column=0)
         self.trang_thai = tk.StringVar(value="Đang nạp bộ nhận dạng…")
-        ttk.Label(khung, textvariable=self.trang_thai, font=("", 12, "bold"),
-                  wraplength=380).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        nhan_tt = tk.Label(khung, textvariable=self.trang_thai, font=("", 11, "bold"), wraplength=360,
+                           bg=XANH_NHAT, fg=XANH_DAM, padx=10, pady=9)
+        nhan_tt.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+
+        def to_mau(*_):
+            tt = self.trang_thai.get()
+            nen, chu = ((CAM, CHU) if tt.startswith("●") else
+                        (XANH_NHAT, XANH_DAM) if tt.startswith("Sẵn sàng") else ("#fff3d6", "#6b4700"))
+            nhan_tt.configure(bg=nen, fg=chu)
+
+        self.trang_thai.trace_add("write", to_mau)
+        to_mau()
 
         ttk.Label(khung, text="Giữ phím để nói:").grid(row=1, column=0, sticky="w")
         ten_phim = ch.get("phim") if ch.get("phim") in PHIM_CHON else next(iter(PHIM_CHON))
@@ -224,14 +275,16 @@ class UngDung:
 
         ttk.Label(khung, text="Câu vừa nói:").grid(row=3, column=0, sticky="w", pady=(10, 2))
         # khoá ô: nếu cửa sổ này đang được chọn thì lệnh dán không chèn thêm câu thứ hai vào đây
-        self.o_chu = tk.Text(khung, width=48, height=4, wrap="word", state="disabled")
+        self.o_chu = tk.Text(khung, width=44, height=4, wrap="word", state="disabled", font=("", 11),
+                             bg="#f6faf7", fg=CHU, relief="flat", padx=8, pady=6,
+                             highlightthickness=1, highlightbackground="#b9d8c1")
         self.o_chu.grid(row=4, column=0, columnspan=2)
-        ttk.Button(khung, text="Chép lại", command=self.chep).grid(row=5, column=0, sticky="w", pady=6)
+        ttk.Button(khung, text="Chép lại", command=self.chep, style="Chinh.TButton").grid(row=5, column=0, sticky="w", pady=6)
         ttk.Button(khung, text="Sửa từ hay nhầm", command=self.mo_thay_the).grid(row=5, column=1, sticky="e")
         ttk.Button(khung, text="Xem lịch sử", command=self.xem_lich_su).grid(row=5, column=0, columnspan=2, pady=6)
         ttk.Label(khung, text="Giọng nói được xử lý ngay trên máy này, không gửi lên mạng,\n"
-                              "không lưu file ghi âm. Câu chữ lưu trên máy này.", foreground="#2e7d32"
-                  ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 8))
+                              "không lưu file ghi âm. Câu chữ lưu trên máy này.", foreground=XANH, justify="center"
+                  ).grid(row=6, column=0, columnspan=2, pady=(4, 10))
         ttk.Button(khung, text="Thu nhỏ", command=goc.iconify).grid(row=7, column=0, sticky="w")
         ttk.Button(khung, text="Thoát hẳn", command=goc.destroy).grid(row=7, column=1, sticky="e")
         goc.protocol("WM_DELETE_WINDOW", goc.iconify)
