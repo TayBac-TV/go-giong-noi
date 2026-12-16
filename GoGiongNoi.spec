@@ -8,7 +8,7 @@ binaries, hidden = [], collect_submodules("pynput")
 d, b, h = collect_all("sherpa_onnx")
 datas, binaries, hidden = datas + d, binaries + b, hidden + h
 
-a = Analysis(["src/gogiong.py"], binaries=binaries, datas=datas, hiddenimports=hidden,
+a = Analysis(["gogiong.py"], binaries=binaries, datas=datas, hiddenimports=hidden,
              excludes=["matplotlib", "scipy", "torch"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="GoGiongNoi", console=False, upx=False)
