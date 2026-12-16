@@ -1,7 +1,7 @@
 """Gõ Giọng Nói TBTV: giữ phím nóng để nói, thả ra là chữ được dán vào ô đang gõ.
 
 Toàn bộ nhận dạng chạy trên máy. Chương trình không mở kết nối mạng nào,
-không lưu âm thanh, không ghi nội dung đã nói vào nhật ký.
+không lưu âm thanh, không ghi nội dung đã nói vào nhật ký. Câu chữ đã nhận được lưu trong lich-su.txt trên máy.
 """
 import json
 import logging
@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-PHIEN_BAN = "1.0.0"
+PHIEN_BAN = "1.0.1"
 TEN = "Gõ Giọng Nói TBTV"
 MAC = sys.platform == "darwin"
 GIU_TOI_THIEU = 0.35
@@ -27,6 +27,7 @@ else:
 DU_LIEU.mkdir(parents=True, exist_ok=True)
 CAU_HINH = DU_LIEU / "cau-hinh.json"
 THAY_THE = DU_LIEU / "thay-the.txt"
+LICH_SU = DU_LIEU / "lich-su.txt"
 
 logging.basicConfig(filename=DU_LIEU / "nhat-ky.log", level=logging.INFO,
                     format="%(asctime)s %(message)s", encoding="utf-8")
@@ -83,6 +84,23 @@ def doc_wav(duong_dan):
     with wave.open(str(duong_dan)) as w:
         am = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
         return am, w.getframerate()
+
+
+def ghi_lich_su(chu):
+    """Lưu câu chữ (không lưu âm thanh). Lỗi ghi file thì vẫn dán chữ bình thường."""
+    try:
+        with open(LICH_SU, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%d/%m/%Y %H:%M')}  {chu}\n")
+    except OSError:
+        log.exception("Không ghi được lịch sử")
+
+
+def mo_file(duong_dan):
+    if MAC:
+        import subprocess
+        subprocess.run(["open", "-t", str(duong_dan)])
+    else:
+        os.startfile(duong_dan)
 
 
 def doc_cau_hinh():
@@ -205,12 +223,14 @@ class UngDung:
         self.o_mic.grid(row=2, column=1, sticky="e", pady=2)
 
         ttk.Label(khung, text="Câu vừa nói:").grid(row=3, column=0, sticky="w", pady=(10, 2))
-        self.o_chu = tk.Text(khung, width=48, height=4, wrap="word")
+        # khoá ô: nếu cửa sổ này đang được chọn thì lệnh dán không chèn thêm câu thứ hai vào đây
+        self.o_chu = tk.Text(khung, width=48, height=4, wrap="word", state="disabled")
         self.o_chu.grid(row=4, column=0, columnspan=2)
         ttk.Button(khung, text="Chép lại", command=self.chep).grid(row=5, column=0, sticky="w", pady=6)
         ttk.Button(khung, text="Sửa từ hay nhầm", command=self.mo_thay_the).grid(row=5, column=1, sticky="e")
+        ttk.Button(khung, text="Xem lịch sử", command=self.xem_lich_su).grid(row=5, column=0, columnspan=2, pady=6)
         ttk.Label(khung, text="Giọng nói được xử lý ngay trên máy này, không gửi lên mạng,\n"
-                              "không lưu file ghi âm.", foreground="#2e7d32"
+                              "không lưu file ghi âm. Câu chữ lưu trên máy này.", foreground="#2e7d32"
                   ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 8))
         ttk.Button(khung, text="Thu nhỏ", command=goc.iconify).grid(row=7, column=0, sticky="w")
         ttk.Button(khung, text="Thoát hẳn", command=goc.destroy).grid(row=7, column=1, sticky="e")
@@ -239,8 +259,10 @@ class UngDung:
             elif loai == "tat":
                 self.ket_thuc()
             elif loai == "chu":
+                self.o_chu.configure(state="normal")
                 self.o_chu.delete("1.0", "end")
                 self.o_chu.insert("1.0", gt)
+                self.o_chu.configure(state="disabled")
         self.goc.after(30, self.xu_ly_viec)
 
     def cau_san_sang(self):
@@ -281,11 +303,11 @@ class UngDung:
 
     def mo_thay_the(self):
         doc_thay_the()
-        if MAC:
-            import subprocess
-            subprocess.run(["open", "-t", str(THAY_THE)])
-        else:
-            os.startfile(THAY_THE)
+        mo_file(THAY_THE)
+
+    def xem_lich_su(self):
+        LICH_SU.touch()
+        mo_file(LICH_SU)
 
     # ---- phím nóng ----
     def dung_phim(self, key):
@@ -356,6 +378,7 @@ class UngDung:
                 chu = nhan_dang(self.mo_hinh, am, tan_so)
                 log.info("%.1fs âm, %.2fs xử lý, %d ký tự", len(am) / tan_so, time.time() - t0, len(chu))
                 if chu:
+                    ghi_lich_su(chu)
                     self.viec.put(("chu", chu))
                     dan(chu + " ", self.ban_phim)
                 self.viec.put(("tt", f"Sẵn sàng. Giữ {self.ten_phim_hien_tai} và nói."))

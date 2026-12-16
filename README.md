@@ -32,7 +32,7 @@ Không biết Mac chip gì: bấm hình quả táo góc trên bên trái → **G
 **Đọc lại trước khi gửi cho khách.** Máy hay nghe nhầm tên riêng, tên sản phẩm và số tiền. Từ nào nhầm mãi thì bấm **Sửa từ hay nhầm** và thêm một dòng `nghe nhầm => viết đúng`.
 
 ## Giọng nói được xử lý ở đâu
-**Ngay trên máy của anh chị.** Phần mềm không gửi âm thanh hay chữ lên mạng, không lưu file ghi âm, nhật ký không chứa nội dung đã nói. Rút mạng vẫn dùng được. (Chữ sau khi dán vào Zalo, email… thì đi theo ứng dụng đó.)
+**Ngay trên máy của anh chị.** Phần mềm không gửi âm thanh hay chữ lên mạng, không lưu file ghi âm, nhật ký không chứa nội dung đã nói. Câu chữ đã nhận được lưu trong file lịch sử trên chính máy đó; bấm **Xem lịch sử** để mở, muốn xoá thì xoá các dòng rồi lưu lại. Rút mạng vẫn dùng được. (Chữ sau khi dán vào Zalo, email… thì đi theo ứng dụng đó.)
 
 Chỉ dùng để đọc ghi chú và tin nhắn của chính mình. Phần mềm không ghi âm cuộc gọi.
 

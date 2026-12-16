@@ -18,7 +18,7 @@ if sys.platform == "darwin":
     app = BUNDLE(coll, name="GoGiongNoi.app", bundle_identifier="tv.taybac.gogiongnoi",
                  info_plist={
                      "CFBundleDisplayName": "Gõ Giọng Nói TBTV",
-                     "CFBundleShortVersionString": "1.0.0",
+                     "CFBundleShortVersionString": "1.0.1",
                      "NSHighResolutionCapable": True,
                      "NSMicrophoneUsageDescription": "Phần mềm nghe giọng nói để đổi ra chữ ngay trên máy.",
                  })
